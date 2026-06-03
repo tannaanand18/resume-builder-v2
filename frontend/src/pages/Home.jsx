@@ -63,10 +63,22 @@ export default function Home() {
       <header style={{ position: "sticky", top: 0, zIndex: 50, background: "rgba(255,255,255,0.85)", backdropFilter: "blur(16px)", WebkitBackdropFilter: "blur(16px)", borderBottom: "1px solid rgba(226,232,240,0.6)" }}>
         <div style={{ maxWidth: 1120, margin: "0 auto", padding: "0 24px", height: 64, display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <div style={{ width: 34, height: 34, borderRadius: 10, background: "linear-gradient(135deg, #6366f1, #8b5cf6)", display: "flex", alignItems: "center", justifyContent: "center" }}>
-              <FileText style={{ width: 16, height: 16, color: "#fff" }} />
+            {/* Logo image: put your logo file at /public/logo.png (frontend/public/logo.png) */}
+            <img
+              src="/logo.svg"
+              alt="Nirvana Nails logo"
+              style={{ width: 40, height: 40, borderRadius: 8, objectFit: "contain", display: "block" }}
+              onError={(e) => { e.target.style.display = 'none'; }}
+            />
+
+            <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1 }}>
+              <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.02em" }}>
+                {typeof window !== 'undefined' ? window.location.hostname : 'ResumeAI'}
+              </span>
+              <span style={{ fontSize: 12, color: '#64748b', fontWeight: 600 }}>
+                Build professional resumes
+              </span>
             </div>
-            <span style={{ fontSize: 18, fontWeight: 800, letterSpacing: "-0.02em" }}>Resume<span style={{ color: "#6366f1" }}>AI</span></span>
           </div>
 
           <button className="home-cta" onClick={() => navigate(user ? "/dashboard" : "/login")}

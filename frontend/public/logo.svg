@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="80" viewBox="0 0 360 80">
+  <defs>
+    <linearGradient id="g1" x1="0" x2="1">
+      <stop offset="0%" stop-color="#d4af37"/>
+      <stop offset="100%" stop-color="#b8860b"/>
+    </linearGradient>
+    <linearGradient id="g2" x1="0" x2="1">
+      <stop offset="0%" stop-color="#6b21a8"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Emblem -->
+  <g transform="translate(12,10)">
+    <circle cx="28" cy="28" r="28" fill="none" stroke="url(#g1)" stroke-width="4" />
+    <rect x="12" y="12" width="32" height="32" rx="6" fill="url(#g1)" opacity="0.06" />
+    <text x="28" y="36" font-family="Georgia, serif" font-size="20" text-anchor="middle" fill="#3e1b5b" font-weight="700">NN</text>
+  </g>
+
+  <!-- Text -->
+  <g transform="translate(80,28)">
+    <text x="0" y="-2" font-family="'Segoe UI', Roboto, Arial, sans-serif" font-size="20" fill="#3e1b5b" font-weight="800">Nirvana Nails</text>
+    <text x="0" y="18" font-family="'Segoe UI', Roboto, Arial, sans-serif" font-size="12" fill="#6b7280">Luxury Nail Art</text>
+  </g>
+</svg>
