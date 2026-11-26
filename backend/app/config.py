@@ -30,6 +30,18 @@ def _database_url():
         return urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(query), parts.fragment))
     return database_url
 
+def _engine_options():
+    options = {"pool_pre_ping": True, "pool_recycle": 300}
+    url = os.getenv("DATABASE_URL", "")
+    if "aivencloud.com" in url:
+        ca_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ca.pem")
+        if os.path.exists(ca_path):
+            # Encrypted and verified (use this once ca.pem is in backend/)
+            options["connect_args"] = {"ssl": {"ca": ca_path}}
+        else:
+            # Encrypted, but the server certificate is not verified
+            options["connect_args"] = {"ssl": {"check_hostname": False}}
+    return options
 
 class Config:
     SECRET_KEY = os.getenv("SECRET_KEY", "supersecret")
@@ -37,13 +49,7 @@ class Config:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
 
     # SSL for Aiven MySQL
-    SQLALCHEMY_ENGINE_OPTIONS = {
-        "connect_args": {
-            "ssl_disabled": False
-        },
-        "pool_pre_ping": True,
-        "pool_recycle": 300,
-    }
+    SQLALCHEMY_ENGINE_OPTIONS = _engine_options()
 
     JWT_SECRET_KEY = os.getenv("JWT_SECRET_KEY", "jwtsecret")
     GROQ_API_KEY = os.getenv("GROQ_API_KEY")
