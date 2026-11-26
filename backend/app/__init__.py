@@ -35,19 +35,23 @@ def _is_allowed_origin(origin, allowed_origins):
 
 
 def _engine_options(database_url):
-    if database_url and str(database_url).startswith("sqlite"):
-        return {
-            "pool_pre_ping": True,
-            "pool_recycle": 300,
-        }
+    options = {"pool_pre_ping": True, "pool_recycle": 300}
+    url = str(database_url or "")
 
-    return {
-        "connect_args": {
-            "ssl_disabled": False
-        },
-        "pool_pre_ping": True,
-        "pool_recycle": 300,
-    }
+    if url.startswith("sqlite"):
+        return options
+
+    connect_args = {"connect_timeout": 10}
+    if "aivencloud.com" in url:
+        ca_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "ca.pem")
+        if os.path.exists(ca_path):
+            # Encrypted and verified (used if backend/ca.pem exists)
+            connect_args["ssl"] = {"ca": ca_path}
+        else:
+            # Encrypted, but the server certificate is not verified
+            connect_args["ssl"] = {"check_hostname": False}
+    options["connect_args"] = connect_args
+    return options
 
 
 def create_app(test_config=None):

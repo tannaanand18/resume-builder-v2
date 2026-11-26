@@ -41,6 +41,7 @@ def _engine_options():
         else:
             # Encrypted, but the server certificate is not verified
             options["connect_args"] = {"ssl": {"check_hostname": False}}
+    options.setdefault("connect_args", {})["connect_timeout"] = 10
     return options
 
 class Config:
