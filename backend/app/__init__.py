@@ -4,6 +4,7 @@ from .extensions import db, jwt, bcrypt, mail
 from flask_cors import CORS
 from datetime import timedelta
 import os
+import threading
 
 # Import Blueprints
 from .routes.auth_routes import auth
@@ -112,12 +113,19 @@ def create_app(test_config=None):
     bcrypt.init_app(app)
     mail.init_app(app)
 
-    with app.app_context():
-        try:
-            db.create_all()
-            print("Database tables checked/created")
-        except Exception as e:
-            print(f"Database table check skipped: {str(e)}")
+    def _ensure_tables():
+        with app.app_context():
+            try:
+                db.create_all()
+                print("Database tables checked/created")
+            except Exception as e:
+                print(f"Database table check skipped: {str(e)}")
+
+    if app.config.get("TESTING") or str(app.config.get("SQLALCHEMY_DATABASE_URI", "")).startswith("sqlite"):
+        _ensure_tables()
+    else:
+        # Don't block Gunicorn port binding on remote DB handshake at cold start
+        threading.Thread(target=_ensure_tables, daemon=True).start()
 
     @app.route("/", methods=["GET"])
     @app.route("/api/health", methods=["GET"])

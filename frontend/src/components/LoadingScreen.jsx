@@ -1,7 +1,24 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 
 export default function LoadingScreen({ visible, message = "Loading..." }) {
+  const [elapsed, setElapsed] = useState(0);
+
+  useEffect(() => {
+    if (!visible) {
+      setElapsed(0);
+      return;
+    }
+    setElapsed(0);
+    const id = setInterval(() => setElapsed((prev) => prev + 1), 1000);
+    return () => clearInterval(id);
+  }, [visible]);
+
   if (!visible) return null;
+
+  const subMessage =
+    elapsed >= 4
+      ? `Waking up server (~30-50s on first visit)... ${elapsed}s`
+      : "Please wait...";
 
   return (
     <div style={{
@@ -35,7 +52,7 @@ export default function LoadingScreen({ visible, message = "Loading..." }) {
         flexDirection: "column",
         alignItems: "center",
         gap: 16,
-        maxWidth: 300,
+        maxWidth: 320,
         animation: "slideUp 0.25s ease"
       }}>
         {/* Spinner */}
@@ -52,8 +69,8 @@ export default function LoadingScreen({ visible, message = "Loading..." }) {
           <p style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "#0f172a" }}>
             {message}
           </p>
-          <p style={{ margin: "5px 0 0", fontSize: 13, color: "#94a3b8" }}>
-            Please wait...
+          <p style={{ margin: "6px 0 0", fontSize: 13, color: "#64748b", lineHeight: 1.4 }}>
+            {subMessage}
           </p>
         </div>
       </div>

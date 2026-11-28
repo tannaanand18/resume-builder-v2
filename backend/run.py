@@ -7,10 +7,6 @@ import os
 
 app = create_app()   # FIRST create app
 
-@app.route("/")
-def home():
-    return jsonify({"message": "Backend is working"})
-
 @app.route("/test-db")
 def test_db():
     try:
@@ -18,8 +14,6 @@ def test_db():
         return {"message": "Database connected successfully"}
     except Exception as e:
         return {"error": str(e)}
-
-print(app.url_map)
 
 
 if __name__ == "__main__":

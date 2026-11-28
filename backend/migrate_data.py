@@ -1,185 +1,134 @@
+"""Copy all application tables from Railway MySQL to Aiven MySQL safely.
+
+Usage:
+    export RAILWAY_URL="mysql://root:...@host:port/railway"
+    export AIVEN_URL="mysql://avnadmin:...@host:port/defaultdb?ssl-mode=REQUIRED"
+    python backend/migrate_data.py
+"""
+
+from getpass import getpass
 import os
+from urllib.parse import parse_qsl, unquote, urlsplit
 
 import pymysql
 
 
-LOCAL_HOST = os.getenv("LOCAL_DB_HOST", "127.0.0.1")
-LOCAL_PORT = int(os.getenv("LOCAL_DB_PORT", "3306"))
-LOCAL_USER = os.getenv("LOCAL_DB_USER", "root")
-LOCAL_PASSWORD = os.getenv("LOCAL_DB_PASSWORD", "")
-LOCAL_DB = os.getenv("LOCAL_DB_NAME", "resume_db")
-
-REMOTE_HOST = os.getenv("REMOTE_DB_HOST", "")
-REMOTE_PORT = int(os.getenv("REMOTE_DB_PORT", "3306"))
-REMOTE_USER = os.getenv("REMOTE_DB_USER", "")
-REMOTE_PASSWORD = os.getenv("REMOTE_DB_PASSWORD", "")
-REMOTE_DB = os.getenv("REMOTE_DB_NAME", "")
+TABLES_IN_ORDER = [
+    "users",
+    "resumes",
+    "education",
+    "experience",
+    "skills",
+    "projects",
+    "certifications",
+]
 
 
-def require_env():
-    missing = [
-        name
-        for name, value in {
-            "LOCAL_DB_PASSWORD": LOCAL_PASSWORD,
-            "REMOTE_DB_HOST": REMOTE_HOST,
-            "REMOTE_DB_USER": REMOTE_USER,
-            "REMOTE_DB_PASSWORD": REMOTE_PASSWORD,
-            "REMOTE_DB_NAME": REMOTE_DB,
-        }.items()
-        if not value
-    ]
-    if missing:
-        raise RuntimeError("Missing environment variables: " + ", ".join(missing))
+def _parse_mysql_url(raw_url: str, force_ssl: bool = False) -> dict:
+    url = raw_url.strip()
+    if url.startswith("mysql+pymysql://"):
+        url = "mysql://" + url[len("mysql+pymysql://"):]
+    parts = urlsplit(url)
+    if parts.scheme != "mysql" or not parts.hostname:
+        raise ValueError("Invalid MySQL URL format")
+
+    query = {k.lower(): v for k, v in parse_qsl(parts.query, keep_blank_values=True)}
+    ssl_mode = query.get("ssl-mode", query.get("sslmode", "")).upper()
+    use_ssl = force_ssl or "aivencloud.com" in parts.hostname or ssl_mode in {"REQUIRED", "VERIFY_CA", "VERIFY_IDENTITY"}
+
+    kwargs = {
+        "host": parts.hostname,
+        "port": parts.port or 3306,
+        "user": unquote(parts.username or ""),
+        "password": unquote(parts.password or ""),
+        "database": parts.path.lstrip("/"),
+        "charset": "utf8mb4",
+        "connect_timeout": 15,
+        "autocommit": False,
+    }
+    if use_ssl:
+        ca_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "ca.pem")
+        if os.path.exists(ca_path):
+            kwargs["ssl"] = {"ca": ca_path}
+        else:
+            kwargs["ssl"] = {"check_hostname": False}
+    return kwargs
+
+
+def _get_url(env_names: tuple[str, ...], prompt_label: str) -> str:
+    for name in env_names:
+        val = os.getenv(name, "").strip()
+        if val:
+            return val
+    return getpass(f"Enter {prompt_label}: ").strip()
+
+
+def _get_columns(cursor, table: str) -> list[str]:
+    cursor.execute(f"SHOW COLUMNS FROM `{table}`")
+    return [row[0] for row in cursor.fetchall()]
 
 
 def main():
-    require_env()
+    railway_url = _get_url(("RAILWAY_URL", "SOURCE_DATABASE_URL"), "RAILWAY_URL")
+    aiven_url = _get_url(("AIVEN_URL", "TARGET_DATABASE_URL"), "AIVEN_URL")
 
-    local = pymysql.connect(
-        host=LOCAL_HOST,
-        port=LOCAL_PORT,
-        user=LOCAL_USER,
-        password=LOCAL_PASSWORD,
-        database=LOCAL_DB,
-    )
-    remote = pymysql.connect(
-        host=REMOTE_HOST,
-        port=REMOTE_PORT,
-        user=REMOTE_USER,
-        password=REMOTE_PASSWORD,
-        database=REMOTE_DB,
-    )
+    src = pymysql.connect(**_parse_mysql_url(railway_url, force_ssl=False))
+    dst = pymysql.connect(**_parse_mysql_url(aiven_url, force_ssl=True))
 
-    local_cur = local.cursor()
-    remote_cur = remote.cursor()
-    tables = ["users", "resumes", "education", "experience", "skills", "projects", "certifications"]
+    try:
+        src_cur = src.cursor()
+        dst_cur = dst.cursor()
 
-    for table in tables:
-        local_cur.execute("SHOW COLUMNS FROM " + table)
-        local_cols = {col[0]: col for col in local_cur.fetchall()}
-        remote_cur.execute("SHOW COLUMNS FROM " + table)
-        remote_cols = {col[0] for col in remote_cur.fetchall()}
+        dst_cur.execute("SET FOREIGN_KEY_CHECKS = 0")
+        for table in reversed(TABLES_IN_ORDER):
+            dst_cur.execute(f"DELETE FROM `{table}`")
 
-        for col_name, col_info in local_cols.items():
-            if col_name not in remote_cols:
-                col_type = col_info[1]
-                nullable = "NULL" if col_info[2] == "YES" else "NOT NULL"
-                default = ""
-                if col_info[4] is not None:
-                    default = " DEFAULT '" + str(col_info[4]) + "'"
-                alter_sql = "ALTER TABLE " + table + " ADD COLUMN " + col_name + " " + col_type + " " + nullable + default
-                print("Adding column: " + table + "." + col_name)
-                remote_cur.execute(alter_sql)
-                remote.commit()
+        source_counts = {}
+        for table in TABLES_IN_ORDER:
+            src_cols = _get_columns(src_cur, table)
+            dst_cols = set(_get_columns(dst_cur, table))
+            common_cols = [col for col in src_cols if col in dst_cols]
+            if not common_cols:
+                raise RuntimeError(f"No common columns found for table {table}")
 
-    remote_cur.execute("SELECT id, email FROM users")
-    existing = remote_cur.fetchall()
-    existing_emails = {row[1] for row in existing}
-    email_to_remote_id = {row[1]: row[0] for row in existing}
-    print("Existing users in remote database: " + str(len(existing_emails)))
+            col_list = ", ".join(f"`{c}`" for c in common_cols)
+            src_cur.execute(f"SELECT {col_list} FROM `{table}` ORDER BY `id`")
+            rows = src_cur.fetchall()
+            source_counts[table] = len(rows)
 
-    local_cur.execute("SHOW COLUMNS FROM users")
-    user_cols = [col[0] for col in local_cur.fetchall()]
-    remote_cur.execute("SHOW COLUMNS FROM users")
-    remote_user_cols = {col[0] for col in remote_cur.fetchall()}
-    common_user_cols = [col for col in user_cols if col in remote_user_cols]
-    email_idx = common_user_cols.index("email")
-    id_idx = common_user_cols.index("id")
+            if rows:
+                placeholders = ", ".join(["%s"] * len(common_cols))
+                insert_sql = f"INSERT INTO `{table}` ({col_list}) VALUES ({placeholders})"
+                dst_cur.executemany(insert_sql, rows)
 
-    insert_cols = [col for col in common_user_cols if col != "id"]
-    insert_col_list = ", ".join(insert_cols)
-    insert_placeholders = ", ".join(["%s"] * len(insert_cols))
+            dst_cur.execute(f"SELECT COALESCE(MAX(`id`), 0) + 1 FROM `{table}`")
+            next_id = int(dst_cur.fetchone()[0])
+            dst_cur.execute(f"ALTER TABLE `{table}` AUTO_INCREMENT = {next_id}")
+            print(f"Copied {table}: {len(rows)} rows")
 
-    local_cur.execute("SELECT " + ", ".join(common_user_cols) + " FROM users")
-    local_users = local_cur.fetchall()
-    user_id_map = {}
-    new_users = 0
+        dst_cur.execute("SET FOREIGN_KEY_CHECKS = 1")
+        dst.commit()
 
-    for row in local_users:
-        old_id = row[id_idx]
-        email = row[email_idx]
-        if email in existing_emails:
-            user_id_map[old_id] = email_to_remote_id[email]
-        else:
-            values = [row[common_user_cols.index(col)] for col in insert_cols]
-            sql = "INSERT INTO users (" + insert_col_list + ") VALUES (" + insert_placeholders + ")"
-            remote_cur.execute(sql, values)
-            user_id_map[old_id] = remote_cur.lastrowid
-            new_users += 1
+        print("\nVerification (Source vs Target):")
+        mismatch = False
+        for table in TABLES_IN_ORDER:
+            dst_cur.execute(f"SELECT COUNT(*) FROM `{table}`")
+            dst_count = int(dst_cur.fetchone()[0])
+            src_count = source_counts[table]
+            status = "OK" if dst_count == src_count else "MISMATCH"
+            if dst_count != src_count:
+                mismatch = True
+            print(f"  {table:<15} source={src_count:<5} target={dst_count:<5} [{status}]")
 
-    remote.commit()
-    print("users: " + str(new_users) + " new rows added")
-
-    resume_id_map = {}
-    local_cur.execute("SHOW COLUMNS FROM resumes")
-    local_res_cols = [col[0] for col in local_cur.fetchall()]
-    remote_cur.execute("SHOW COLUMNS FROM resumes")
-    remote_res_cols = {col[0] for col in remote_cur.fetchall()}
-    common_res_cols = [col for col in local_res_cols if col in remote_res_cols]
-
-    insert_res_cols = [col for col in common_res_cols if col != "id"]
-    insert_res_list = ", ".join(insert_res_cols)
-    insert_res_ph = ", ".join(["%s"] * len(insert_res_cols))
-
-    local_cur.execute("SELECT " + ", ".join(common_res_cols) + " FROM resumes")
-    local_resumes = local_cur.fetchall()
-    res_id_idx = common_res_cols.index("id")
-    res_uid_idx = insert_res_cols.index("user_id") if "user_id" in insert_res_cols else None
-
-    new_resumes = 0
-    for row in local_resumes:
-        old_res_id = row[res_id_idx]
-        values = [row[common_res_cols.index(col)] for col in insert_res_cols]
-        if res_uid_idx is not None:
-            old_uid = values[res_uid_idx]
-            values[res_uid_idx] = user_id_map.get(old_uid, old_uid)
-        sql = "INSERT INTO resumes (" + insert_res_list + ") VALUES (" + insert_res_ph + ")"
-        try:
-            remote_cur.execute(sql, values)
-            resume_id_map[old_res_id] = remote_cur.lastrowid
-            new_resumes += 1
-        except Exception as e:
-            print("Skipped resume: " + str(e))
-
-    remote.commit()
-    print("resumes: " + str(new_resumes) + " new rows added")
-
-    for table in ["education", "experience", "skills", "projects", "certifications"]:
-        local_cur.execute("SHOW COLUMNS FROM " + table)
-        local_columns = [col[0] for col in local_cur.fetchall()]
-        remote_cur.execute("SHOW COLUMNS FROM " + table)
-        remote_columns = {col[0] for col in remote_cur.fetchall()}
-        common_cols = [col for col in local_columns if col in remote_columns]
-
-        insert_cols = [col for col in common_cols if col != "id"]
-        insert_list = ", ".join(insert_cols)
-        insert_ph = ", ".join(["%s"] * len(insert_cols))
-
-        local_cur.execute("SELECT " + ", ".join(common_cols) + " FROM " + table)
-        rows = local_cur.fetchall()
-        rid_idx = insert_cols.index("resume_id") if "resume_id" in insert_cols else None
-
-        count = 0
-        for row in rows:
-            values = [row[common_cols.index(col)] for col in insert_cols]
-            if rid_idx is not None:
-                old_rid = values[rid_idx]
-                if old_rid in resume_id_map:
-                    values[rid_idx] = resume_id_map[old_rid]
-                else:
-                    continue
-            sql = "INSERT INTO " + table + " (" + insert_list + ") VALUES (" + insert_ph + ")"
-            try:
-                remote_cur.execute(sql, values)
-                count += 1
-            except Exception as e:
-                print("Skipped row in " + table + ": " + str(e))
-        remote.commit()
-        print(table + ": " + str(count) + " new rows added")
-
-    print("Migration complete")
-    local.close()
-    remote.close()
+        if mismatch:
+            raise RuntimeError("Row count mismatch detected after migration")
+        print("\nMigration completed and verified successfully.")
+    except Exception:
+        dst.rollback()
+        raise
+    finally:
+        src.close()
+        dst.close()
 
 
 if __name__ == "__main__":

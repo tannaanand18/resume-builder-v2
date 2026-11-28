@@ -70,7 +70,7 @@ export default function Login() {
         <form onSubmit={handleSubmit} style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div>
             <label style={{ display: "block", fontSize: 13, fontWeight: 600, color: "#334155", marginBottom: 6 }}>Email</label>
-            <input type="email" name="email" placeholder="you@example.com" value={form.email} onChange={handleChange} className="login-input" required />
+            <input type="email" name="email" placeholder="you@example.com" value={form.email} onChange={handleChange} className="login-input" data-testid="email-input" required />
           </div>
 
           <div>
@@ -78,12 +78,13 @@ export default function Login() {
               <label style={{ fontSize: 13, fontWeight: 600, color: "#334155" }}>Password</label>
             </div>
             <div style={{ position: "relative" }}>
-              <input type={showPassword ? "text" : "password"} name="password" placeholder="Enter your password" value={form.password} onChange={handleChange} className="login-input" style={{ paddingRight: 44 }} required />
+              <input type={showPassword ? "text" : "password"} name="password" placeholder="Enter your password" value={form.password} onChange={handleChange} className="login-input" style={{ paddingRight: 44 }} data-testid="password-input" required />
               <button
                 type="button"
                 onClick={() => setShowPassword(!showPassword)}
                 style={{ position: "absolute", right: 12, top: "50%", transform: "translateY(-50%)", background: "none", border: "none", cursor: "pointer", padding: 0, display: "flex", alignItems: "center", color: "#94a3b8" }}
                 tabIndex={-1}
+                data-testid="toggle-password"
               >
                 {showPassword ? (
                   <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17.94 17.94A10.07 10.07 0 0112 20c-7 0-11-8-11-8a18.45 18.45 0 015.06-5.94M9.9 4.24A9.12 9.12 0 0112 4c7 0 11 8 11 8a18.5 18.5 0 01-2.16 3.19m-6.72-1.07a3 3 0 11-4.24-4.24" /><line x1="1" y1="1" x2="23" y2="23" /></svg>
@@ -99,7 +100,7 @@ export default function Login() {
             </Link>
           </div>
 
-          <button type="submit" disabled={loading} className="login-btn">
+          <button type="submit" disabled={loading} className="login-btn" data-testid="submit-button">
             Sign In
           </button>
         </form>
@@ -108,7 +109,8 @@ export default function Login() {
           Don{"'"}t have an account?{" "}
           <span onClick={() => navigate("/register")} style={{ color: "#6366f1", cursor: "pointer", fontWeight: 600 }}
             onMouseEnter={e => e.currentTarget.style.textDecoration = "underline"}
-            onMouseLeave={e => e.currentTarget.style.textDecoration = "none"}>
+            onMouseLeave={e => e.currentTarget.style.textDecoration = "none"}
+            data-testid="signup-text">
             Sign up
           </span>
         </p>

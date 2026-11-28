@@ -14,6 +14,8 @@ backend/venv/
 
 .env
 backend/.env
+railway_backup.json
+**/railway_backup.json
 
 *.db
 *.sqlite3
