@@ -150,7 +150,7 @@ const ShareButton = ({ resumeId, resumeData }) => {
 
   return (
     <>
-      <div className="share-button-wrapper">
+      <div className="share-button-wrapper no-print">
         {isOpen && <div className="share-overlay" onClick={() => setIsOpen(false)} />}
 
         {isOpen && (

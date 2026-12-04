@@ -1852,7 +1852,7 @@ function TemplateGreenAccent({ resume, experiences, educations, skills, projects
   // Custom layout: Date on the left (in teal), content on the right
   const SplitItem = ({ dates, title, subtitle, locationText, description, link }) => (
     <div style={{ display: "flex", marginBottom: 10, gap: 16, pageBreakInside: "avoid", breakInside: "avoid", width: "100%" }}>
-      <div style={{ width: 100, flexShrink: 0, color: teal, fontSize: 10, fontWeight: 700 }}>
+      <div style={{ width: 116, flexShrink: 0, color: teal, fontSize: 10, fontWeight: 700 }}>
         {dates}
       </div>
       <div style={{ flex: 1 }}>
@@ -2622,7 +2622,7 @@ export default function ResumeBuilder() {
   }
 
   return (
-    <div style={{ minHeight: "100vh", backgroundColor: "#f1f5f9", fontFamily: "'Inter', sans-serif" }}>
+    <div className="rb-page-root" style={{ minHeight: "100vh", backgroundColor: "#f1f5f9", fontFamily: "'Inter', sans-serif" }}>
       <style>{`
         @keyframes fadeIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
         @keyframes slideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
@@ -2687,28 +2687,50 @@ div[style*="position:fixed"][style*="top:16px"] {
   display: none !important;
 }
 
-  /* ── Remove all top spacing ── */
-body, html {
+  /* ── Remove all outer spacing & height constraints so 1-page resumes never spill to page 2 ── */
+body, html, #root, .rb-page-root {
   margin: 0 !important;
   padding: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  background: #fff !important;
+  overflow: visible !important;
 }
 
 .rb-main-container {
   display: block !important;
   height: auto !important;
-  margin-top: 0 !important;
-  padding-top: 0 !important;
+  min-height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
 }
 
 #root > div {
   padding-top: 0 !important;
   margin-top: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
 }
   
   .rb-right-panel {
     display: block !important;
     padding: 0 !important;
-    background: white !important;
+    margin: 0 !important;
+    background: #fff !important;
+    overflow: visible !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  .rb-a4-canvas {
+    width: 210mm !important;
+    max-width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 auto !important;
+    box-shadow: none !important;
+    transform: none !important;
+    overflow: visible !important;
   }
   
   /* ── KEY FIX: Force background colors and images to print ── */
@@ -2723,7 +2745,7 @@ body, html {
 }  
       `}</style>
 
-      <header className="rb-header" style={{
+      <header className="rb-header no-print" style={{
         background: "rgba(255,255,255,0.85)", backdropFilter: "blur(12px)",
         borderBottom: "1px solid rgba(226,232,240,0.7)", padding: "0 20px", height: 56,
         display: "flex", alignItems: "center", justifyContent: "space-between",
@@ -3220,20 +3242,24 @@ body, html {
           style={{
             overflowY: "auto",
             background: "linear-gradient(180deg, #e2e8f0 0%, #cbd5e1 100%)",
-            padding: "24px 0",
+            padding: "24px 16px",
             display: "flex",
-            justifyContent: "center"
+            justifyContent: "center",
+            alignItems: "flex-start"
           }}
         >
 
-          {/* ✅ The A4 Canvas Wrapper */}
+          {/* ✅ The A4 Canvas Wrapper (auto-sized to content so no blank bottom space or 2nd page) */}
           <div
             ref={componentRef}
+            className="rb-a4-canvas"
             style={{
               background: "#fff",
               width: "210mm",
-              minHeight: "297mm",  // ← minHeight instead of height
-              overflow: "visible", // ← visible instead of hidden
+              minHeight: "auto",
+              height: "auto",
+              alignSelf: "flex-start",
+              overflow: "visible",
               boxSizing: "border-box",
               position: "relative",
               boxShadow: "0 4px 24px rgba(0,0,0,0.1)",
@@ -3242,7 +3268,6 @@ body, html {
               ...(window.innerWidth <= 768 ? {
                 transform: `scale(${(window.innerWidth - 24) / 794})`,
                 transformOrigin: "top center",
-                marginBottom: `-${297 * (1 - (window.innerWidth - 24) / 794)}mm`,
               } : {})
             }}
           >

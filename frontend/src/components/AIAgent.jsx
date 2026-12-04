@@ -392,7 +392,7 @@ export default function AIAgent() {
   };
 
   return (
-    <div style={styles.shell} aria-live="polite">
+    <div className="no-print" style={styles.shell} aria-live="polite">
       <div style={{ ...styles.window, ...(open ? styles.windowOpen : styles.windowClosed) }}>
         <div style={styles.header}>
           <div style={styles.headerTitle}>

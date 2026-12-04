@@ -77,7 +77,7 @@ export default function SharedResumeView() {
   const activeTemplate = resume.template_style || resume.template_name || "simplyblue_modern";
 
   return (
-    <div style={{ minHeight: "100vh", background: "#f1f5f9", fontFamily: "Inter, sans-serif" }}>
+    <div className="srv-page-root" style={{ minHeight: "100vh", background: "#f1f5f9", fontFamily: "Inter, sans-serif" }}>
       <style>{`
         @keyframes spin { to { transform: rotate(360deg); } }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
@@ -86,8 +86,9 @@ export default function SharedResumeView() {
         @media print {
           .no-print { display: none !important; }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; color-adjust: exact !important; }
-          body { margin: 0 !important; padding: 0 !important; background: white !important; }
-          html, body { height: auto !important; }
+          html, body, #root, .srv-page-root { margin: 0 !important; padding: 0 !important; height: auto !important; min-height: 0 !important; background: white !important; }
+          .srv-print-container { margin: 0 !important; padding: 0 !important; max-width: none !important; }
+          .srv-print-card { border-radius: 0 !important; box-shadow: none !important; }
           @page { margin: 0; size: A4; }
         }
       `}</style>
@@ -163,8 +164,8 @@ export default function SharedResumeView() {
       {showShareMenu && <div onClick={() => setShowShareMenu(false)} style={{ position: "fixed", inset: 0, zIndex: 99 }} />}
 
       {/* ── Resume rendered with actual template ── */}
-      <div style={{ maxWidth: 960, margin: "32px auto", padding: "0 16px 64px" }}>
-        <div style={{ background: "#fff", borderRadius: 12, boxShadow: "0 4px 24px rgba(0,0,0,0.08)", overflow: "hidden" }}>
+      <div className="srv-print-container" style={{ maxWidth: 960, margin: "32px auto", padding: "0 16px 64px" }}>
+        <div className="srv-print-card" style={{ background: "#fff", borderRadius: 12, boxShadow: "0 4px 24px rgba(0,0,0,0.08)", overflow: "hidden" }}>
           <ResumePreviewPublic
             resume={resume}
             experiences={experiences}
